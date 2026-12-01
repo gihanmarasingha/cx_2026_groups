@@ -82,6 +82,7 @@ exactly the target.
 -/
 
 example (a b c : G) (h : a ^ 2 * c = b ^ 2 * c) : a ^ 2 = b ^ 2:= by
+  
   apply mul_right_cancel h
   done
 
