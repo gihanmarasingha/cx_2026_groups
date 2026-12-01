@@ -6,87 +6,161 @@ Authors: Gihan Marasingha
 
 module
 
-public import Mathlib.SetTheory.Cardinal.Finite
-public import Cx2026GroupsTeacher.Week4.Week4_0
+public import Mathlib.GroupTheory.Coset.Basic
+import Mathlib.Data.ZMod.Basic
+import Mathlib.Tactic.Linter.MinImports
+meta import Mathlib.Algebra.Group.Pointwise.Finset.Scalar
+meta import Mathlib.Data.Finset.Sort
+meta import Mathlib.Data.ZMod.Basic
+meta import Cx2026GroupsAuthoring
+meta import Cx2026GroupsTools
 meta import Cx2026GroupsAuthoring
 
 set_option doc.verso.module true
 set_option doc.verso.suggestions false
 
 /-!
-# All left cosets have the same size
+# All left translates of a set have the same cardinality
 
-Translate each $`h\in H` to $`gh\in gH`. For each $`y\in gH`, the membership
-criterion says that $`g^{-1}y\in H`. This gives a map in the other direction.
-The two translation identities from Week 2 show that the maps undo each other.
+Let $`G` be a group and let $`S` be a subset of $`G`. For $`g \in G`, the left translate
+$`gS` is the set of all elements $`gs` where $`s \in S`. When $`S` is a subgroup, this
+translate is called a left coset.
 
-## Elements with membership proofs
+The aim of this file is to show that all left translates of $`S` have the same cardinality.
+For every $`g \in G`, we have $`gS \simeq S`, using the notation of the previous file.
 
-Lean can treat `H` as a type. An element of that type consists of an element
-of `G` and a proof that it belongs to `H`. A set such as `g • (H : Set G)` can
-also be treated as a type. In both cases, `x.val` is the underlying element of
-`G` and `x.property` is its membership proof. Such a type is called a subtype.
-
-The following definitions give the two maps. In `⟨value, proof⟩`, the first entry
-is the underlying element and the second shows that it belongs to the target.
+In Lean we write $`gS` as `g • S`. For an additive group, we write $`g + S` as `g +ᵥ S`.
 -/
 
-open scoped Pointwise
+teacher_only in
+#import_bumps
 
+set_option linter.unusedTactic false
+
+open scoped Pointwise
 namespace cx_2026
 
-variable {G : Type*} [Group G] (H : Subgroup G) (g : G)
+/-!
+## Computing translates modulo 12
 
-private def translate (x : H) : (g • (H : Set G) : Set G) :=
-  ⟨g * x.val, mem_leftCoset g x.property⟩
+The additive group is `ZMod 12`. Consider the subset $`S = \{0, 1, 3\}` of `ZMod 12`.
+-/
+section mod12
 
-private def translateBack (y : (g • (H : Set G) : Set G)) : H :=
-  ⟨g⁻¹ * y.val, (left_coset_membership H g y.val).mp y.property⟩
+def S : Finset (ZMod 12) := {0, 1, 3}
+
+/-!
+Here are some left translates of `S`. Note that they all have the same size.
+-/
+
+#eval (0 : ZMod 12) +ᵥ S
+#eval (1 : ZMod 12) +ᵥ S
+#eval (2 : ZMod 12) +ᵥ S
+#eval (8 : ZMod 12) +ᵥ S
+
+end mod12
+
+/-!
+## Computing translates under multiplication modulo 5
+
+The invertible residues modulo 5 are 1, 2, 3, and 4. They form the group
+`(ZMod 5)ˣ` under multiplication. Take $`T = \{1,2\}`.
+-/
+section mod5x
+
+def T : Finset (ZMod 5)ˣ := {1, ZMod.unitOfCoprime 2 (by decide)}
+
+local instance : Repr (ZMod 5)ˣ where
+  reprPrec u prec := reprPrec (u : ZMod 5) prec
+
+/-!
+Here are the left translates `1 • T` and `-1 • T`.
+-/
+
+#eval (1 : (ZMod 5)ˣ) • T
+#eval (-1 : (ZMod 5)ˣ) • T
+
+end mod5x
+
+/-!
+## The two maps
+
+Left translation sends $`s\in S` to $`gs\in gS`.
+
+In Lean we write the type of elements of $`S` as `{x : G // x ∈ S}`. This is a subtype
+of `G`. An element `s` of this subtype has a value `s.val : G` and a proof
+`s.property : s.val ∈ S`. We build such an element with `⟨value, proof⟩`.
+
+In the definition below, `s : S` is shorthand for `s : {x : G // x ∈ S}`. The result
+belongs to `{x : G // x ∈ g • S}`, which we write here as `(g • S : Set G)`.
+-/
+
+variable {G : Type*} [Group G] (S : Set G) (g : G)
+
+def left_translate (s : S) : (g • S : Set G) := by
+  refine ⟨g * s.val, ?_⟩
+  rw [mem_leftCoset_iff]
+  simp
 
 /-!
 ## Exercise 1.1
 
-Verify that the maps undo each other. `apply Subtype.ext` reduces equality of
-subtype elements to equality of their underlying values. Use `change` to write
-out the compositions as products in `G`.
+Complete the definition of `undo_left_translate`. After `obtain`, you have an element
+`x : G` and a proof `hx : x ∈ g • S`. To return an element of `{y : G // y ∈ S}`,
+choose `y` in the first hole and prove `y ∈ S` in the second.
 -/
 
-example (x : H) : translateBack H g (translate H g x) = x := by
-  apply Subtype.ext
-  change g⁻¹ * (g * x.val) = x.val
+def undo_left_translate (h : (g • S : Set G)) : S := by
+  obtain ⟨x, hx⟩ := h
+  refine ⟨sorry , ?_⟩
   sorry
 
 teacher_only in
-example (x : H) : translateBack H g (translate H g x) = x := by
-  apply Subtype.ext
-  change g⁻¹ * (g * x.val) = x.val
-  exact inv_mul_cancel_left g x.val
-
-example (y : (g • (H : Set G) : Set G)) : translate H g (translateBack H g y) = y := by
-  apply Subtype.ext
-  sorry
-
-teacher_only in
-example (y : (g • (H : Set G) : Set G)) : translate H g (translateBack H g y) = y := by
-  apply Subtype.ext
-  change g * (g⁻¹ * y.val) = y.val
-  exact mul_inv_cancel_left g y.val
+def undo_left_translate' (h : (g • S : Set G)) : S := by
+  obtain ⟨x, hx⟩ := h
+  rw [mem_leftCoset_iff] at hx
+  refine ⟨g⁻¹ * x, hx⟩
 
 /-!
 ## Exercise 1.2
 
-Lean writes `A ≃ B` for a bijection with a specified inverse.
-{name}`Subgroup.leftCosetEquivSubgroup` packages the maps above as a bijection
-from the coset to `H`. For a finite type `A`, `Nat.card A` counts its elements.
-Use {name}`Nat.card_congr` to deduce that a left coset and its subgroup have
-the same cardinality.
+Complete the equivalence using the two maps above. The field `left_inv` asks you
+to translate an element of `S` and then translate back. The field `right_inv` asks
+you to start in `g • S` and do the steps in reverse order.
+
+In each proof, `apply Subtype.ext` reduces the goal to equality of the underlying
+elements of `G`. The first `change` is supplied. In the second proof, use
+`change` to write down the product in the other order. The cancellation lemmas
+`inv_mul_cancel_left` and `mul_inv_cancel_left` give the two identities.
 -/
 
-public lemma left_coset_card : Nat.card (g • (H : Set G) : Set G) = Nat.card H := by
-  sorry
+example : S ≃ (g • S : Set G) where
+  toFun := left_translate S g
+  invFun := undo_left_translate S g
+  left_inv := by
+    intro s
+    apply Subtype.ext
+    dsimp [undo_left_translate, left_translate]
+    -- change g⁻¹ * (g * s.val) = s.val
+    sorry
+  right_inv := by
+    intro x
+    apply Subtype.ext
+    sorry
 
 teacher_only in
-example : Nat.card (g • (H : Set G) : Set G) = Nat.card H := by
-  exact Nat.card_congr (Subgroup.leftCosetEquivSubgroup g)
+public def S_equiv_gS : S ≃ (g • S : Set G) where
+  toFun := left_translate S g
+  invFun := undo_left_translate' S g
+  left_inv := by
+    intro s
+    apply Subtype.ext
+    dsimp [undo_left_translate, left_translate]
+    apply inv_mul_cancel_left
+  right_inv := by
+    intro x
+    apply Subtype.ext
+    dsimp [undo_left_translate, left_translate]
+    apply mul_inv_cancel_left
 
 end cx_2026

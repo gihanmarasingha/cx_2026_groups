@@ -171,8 +171,13 @@ private structure Lesson where
   name : Name
   ctx : Parser.InputContext
   header : Elab.HeaderSyntax
-  parserState : Parser.ModuleParserState
   headerEdits : Array Edit
+
+private structure LessonCheck where
+  fileName : String
+  source : String
+  setup : ModuleSetup
+  deriving ToJson, FromJson
 
 private def sourceRange (ctx : Parser.InputContext) (stx : Syntax) : IO Syntax.Range :=
   match stx.getRange? with
@@ -229,10 +234,10 @@ private def importEdits (config : ExportConfig) (ctx : Parser.InputContext)
 private def readLesson (config : ExportConfig) (file : FilePath) (name : Name)
     (released : Array Name) : IO Lesson := do
   let ctx := Parser.mkInputContext (← IO.FS.readFile file) file.toString
-  let (header, parserState, messages) ← Parser.parseHeader ctx
+  let (header, _, messages) ← Parser.parseHeader ctx
   failOnErrors messages
   let headerEdits ← importEdits config ctx header name released
-  return { name, ctx, header, parserState, headerEdits }
+  return { name, ctx, header, headerEdits }
 
 private def moduleSetups (lessons : Array Lesson) : IO (FilePath × Array ModuleSetup) := do
   let (elan?, some lean, lake?) ← Lake.findInstall?
@@ -253,8 +258,12 @@ private def moduleSetups (lessons : Array Lesson) : IO (FilePath × Array Module
     return Lake.Job.collectArray jobs
   return (lean.sysroot, setups)
 
-private unsafe def commandEdits (lesson : Lesson) (setup : ModuleSetup) : IO (Array Edit) := do
-  let { ctx, header, parserState, .. } := lesson
+private unsafe def commandEdits (request : LessonCheck) : IO (Array Edit) := do
+  let { fileName, source, setup } := request
+  let ctx := Parser.mkInputContext source fileName
+  let (headerSyntax, parserState, messages) ← Parser.parseHeader ctx
+  failOnErrors messages
+  let header : Elab.HeaderSyntax := headerSyntax
   setup.dynlibs.forM Lean.loadDynlib
   let opts := setup.options.toOptions
   -- Importing resets this flag when it finishes.
@@ -277,6 +286,32 @@ private unsafe def commandEdits (lesson : Lesson) (setup : ModuleSetup) : IO (Ar
         if node.isOfKind `teacherOnly then
           throw <| IO.userError s!"{ctx.fileName}: put teacher_only in at the top level of the lesson"
   pure edits
+
+private unsafe def checkLessonWorker (sysroot output : FilePath) : IO Unit := do
+  Lean.initSearchPath sysroot
+  let input ← (← IO.getStdin).readToEnd
+  let .ok request := Json.parse input >>= fromJson?
+    | throw <| IO.userError "Invalid exporter lesson check request"
+  let edits ← commandEdits request
+  IO.FS.writeFile output (toJson edits).compress
+
+/-- Release Lean's imported environments at process exit, before checking the next lesson. -/
+private def checkLesson (executable sysroot : FilePath) (lesson : Lesson) (setup : ModuleSetup) :
+    IO (Array Edit) :=
+  IO.FS.withTempFile fun _ output => do
+    let request : LessonCheck := {
+      fileName := lesson.ctx.fileName, source := lesson.ctx.inputString, setup
+    }
+    let result ← IO.Process.output
+      { cmd := executable.toString, args := #["--check-lesson", sysroot.toString, output.toString] }
+      (some (toJson request).compress)
+    unless result.exitCode == 0 do
+      throw <| IO.userError
+        s!"Could not check {lesson.ctx.fileName} (exit {result.exitCode})\n{result.stderr}{result.stdout}"
+    match Json.parse (← IO.FS.readFile output) >>= fromJson? with
+    | .ok edits => pure edits
+    | .error message =>
+      throw <| IO.userError s!"Invalid exporter result for {lesson.ctx.fileName}: {message}"
 
 private def applyEdits (ctx : Parser.InputContext) (edits : Array Edit) : IO String := do
   let mut cursor : String.Pos.Raw := 0
@@ -389,6 +424,8 @@ private def writeOutputs (config : ExportConfig) (outputs : Array (FilePath × S
   IO.println s!"Student export {if check then "checked" else "generated"} ({lessonCount} Lean files{site})."
 
 unsafe def main (args : List String) : IO Unit := do
+  if let ["--check-lesson", sysroot, output] := args then
+    return ← checkLessonWorker sysroot output
   let (path, args) := match args with
     | "--config" :: file :: rest => (FilePath.mk file, rest)
     | _ => (defaultConfig, args)
@@ -430,11 +467,11 @@ unsafe def main (args : List String) : IO Unit := do
         pure entry
       else do
         cacheChanged := true
-        pure { name := lesson.name, key, edits := ← commandEdits lesson setup : CachedEdits }
+        pure { name := lesson.name, key, edits := ← checkLesson executable sysroot lesson setup : CachedEdits }
       entries := entries.push entry
       pure entry.edits
     else
-      commandEdits lesson setup
+      checkLesson executable sysroot lesson setup
     outputs := outputs.push (← exportLesson config lesson edits)
   if cacheChanged || cached.size != entries.size then
     -- Avoid saving validation results if another build replaced artifacts during the export.

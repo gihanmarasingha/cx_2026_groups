@@ -1,7 +1,7 @@
 # Source for the generated Student config and the local combined site.
 landing_page = "Cx2026Groups"
 order = ["Cx2026Groups", "Cx2026GroupsTeacher"]
-hide_commands = ["import", "#min_imports", "set_option", "#import_bumps", "namespace", "section", "NewTactic", "NewTheorem", "public section", "end"]
+hide_commands = ["import", "#min_imports", "set_option", "#import_bumps", "namespace", "section", "NewTactic", "NewTheorem", "public section", "end", "open"]
 extra_css = ["course.css"]
 
 [[targets]]
@@ -19,7 +19,7 @@ teacher_root = "Cx2026GroupsTeacher"
 student_root = "Cx2026Groups"
 exclude_imports = ["Cx2026GroupsAuthoring", "Mathlib.Tactic.Linter.MinImports"]
 # Publish these Teacher week modules and their lessons in the Student edition.
-released_modules = ["Week1", "Week2"]
+released_modules = ["Week1", "Week2", "Week3", "Week4"]
 site_config = "literate.toml"
 overview_title = "Course overview"
 hide_commands = ["import", "#min_imports", "set_option", "#import_bumps", "namespace", "section", "NewTactic", "NewTheorem", "public section", "end"]
@@ -64,17 +64,26 @@ title = "Week 3"
 [modules."Cx2026GroupsTeacher.Week3.Week3_0"]
 title = "Week 3.0: Subgroups and membership"
 
+[modules."Cx2026GroupsTeacher.Week3.Week3_1"]
+title = "Week 3.1: Intersections of subgroups"
+
 [modules."Cx2026GroupsTeacher.Week4"]
 title = "Week 4"
 
 [modules."Cx2026GroupsTeacher.Week4.Week4_0"]
-title = "Week 4.0: Left cosets and the partition"
+title = "Week 4.0: Cardinality, invertible functions"
 
 [modules."Cx2026GroupsTeacher.Week4.Week4_1"]
-title = "Week 4.1: All left cosets have the same size"
+title = "Week 4.1: Left Cosets"
 
 [modules."Cx2026GroupsTeacher.Week5"]
 title = "Week 5"
 
 [modules."Cx2026GroupsTeacher.Week5.Week5_0"]
 title = "Week 5.0: Lagrange's theorem"
+
+[modules."Cx2026GroupsTeacher.Week6"]
+title = "Week 6"
+
+[modules."Cx2026GroupsTeacher.Week6.Week2_3"]
+title = "Orders of elements"
