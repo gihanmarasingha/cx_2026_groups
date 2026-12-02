@@ -87,18 +87,18 @@ Each justification can be accomplished using a `rw`.
 NewTactic calc
 
 public section
- 
+
 set_option course.checkProofs true
 
 NewTactic sorry done
 
 lemma inv_mul_inv_mul_mul_cancel : (y⁻¹ * x⁻¹) * (x * y) = 1 := by
   calc
-    (y⁻¹ * x⁻¹) * (x * y) = y⁻¹ * (x⁻¹ * (x * y)) := by sorry
-    _ = sorry := by sorry
-    _ = sorry := by sorry
-    _ = sorry := by sorry
-    _ = 1 := by sorry
+    (y⁻¹ * x⁻¹) * (x * y) = y⁻¹ * (x⁻¹ * (x * y)) := by rw[mul_assoc x y]
+    _ = y⁻¹ * ((x⁻¹*x) * y) := by rw[mul_assoc x y ]
+    _ = y⁻¹ *(1*y):= by rw[one_mul x y]
+    _ = y⁻¹ * y := by rw[mul_inv_cancel x y]
+    _ = 1 := by rw[inv_mul_cancel x y]
   done
 
 NewTheorem cx_2026.inv_mul_inv_mul_mul_cancel
@@ -115,7 +115,10 @@ each approach?
 -/
 
 example : (y⁻¹ * x⁻¹) * (x * y) = 1 := by
-  sorry
+  rw[mul_assoc]
+  rw[← mul_assoc x⁻¹ y x ]
+  rw[inv_mul_cancel]
+  rw[one_mul]
   done
 
 
@@ -130,10 +133,10 @@ exercise, you may find it helpful to use {name}`one_mul`, {name}`mul_assoc`, and
 lemma inv_inv : x⁻¹⁻¹ = x := by
   calc
     x⁻¹⁻¹ = x⁻¹⁻¹ * 1 := by rw [mul_one]
-    _ = sorry := by sorry
-    _ = sorry := by sorry
-    _ = sorry := by sorry
-    _ = x := by sorry
+    _ = x⁻¹⁻¹ * (x * x⁻¹) := by rw[mul_inv_cancel x ]
+    _ = (x⁻¹⁻¹*x⁻¹) * x := by rw[mul_assoc x]
+    _ = 1 * x := by rw[inv_mul_cancel x]
+    _ = x := by rw[one_mul]
   done
 
 NewTheorem cx_2026.inv_inv
@@ -156,4 +159,4 @@ NewTheorem cx_2026.mul_inv_cancel
 
 end
 
-end cx_2026 
+end cx_2026
